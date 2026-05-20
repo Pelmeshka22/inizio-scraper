@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inizio Google Scraper</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; line-height: 1.6; }
+        .form-group { margin-bottom: 15px; }
+        input[type="text"] { width: 100%; padding: 12px; font-size: 16px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 12px 24px; font-size: 16px; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 4px; font-weight: bold; }
+        button:disabled { background-color: #cccccc; cursor: not-allowed; }
+        #results { margin-top: 20px; padding: 15px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; display: none; }
+        .error { color: #dc3545; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h2>Google Scraper - 1. strana (Organické výsledky)</h2>
+    
+    <div class="form-group">
+        <label for="keyword">Zadejte klíčové slovo nebo frázi:</label>
+        <input type="text" id="keyword" placeholder="Např. marketingová agentura Praha" required>
+    </div>
+    
+    <button id="searchBtn">Vyhledat</button>
+
+    <div id="results">
+        <p id="statusText"></p>
+        <button id="downloadBtn" style="display: none; background-color: #28a745;">Stáhnout jako JSON</button>
+    </div>
+
+    <script>
+        let currentResults = null;
+
+        document.getElementById('searchBtn').addEventListener('click', async () => {
+            const keyword = document.getElementById('keyword').value.trim();
+            if (!keyword) return alert('Prosím, zadejte klíčové slovo.');
+
+            const searchBtn = document.getElementById('searchBtn');
+            const resultsDiv = document.getElementById('results');
+            const statusText = document.getElementById('statusText');
+            const downloadBtn = document.getElementById('downloadBtn');
+
+            searchBtn.disabled = true;
+            resultsDiv.style.display = 'block';
+            statusText.innerText = 'Stahuji data z Google...';
+            statusText.className = '';
+            downloadBtn.style.display = 'none';
+
+            try {
+                const response = await fetch(`/api/search?keyword=${encodeURIComponent(keyword)}`);
+                const data = await response.json();
+
+                if (!response.ok) throw new Error(data.error || 'Nastala chyba na serveru');
+
+                if (data.results.length === 0) {
+                    statusText.innerText = 'Nebyly nalezeny žádné organické výsledky. Zkuste jiné klíčové slovo.';
+                } else {
+                    currentResults = data;
+                    statusText.innerText = `Úspěšně načteno ${data.results.length} výsledků z první strany.`;
+                    downloadBtn.style.display = 'inline-block';
+                }
+            } catch (error) {
+                statusText.innerText = 'Chyba: ' + error.message;
+                statusText.className = 'error';
+            } finally {
+                searchBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            if (!currentResults) return;
+            
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentResults, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `google-export-${currentResults.keyword.replace(/\s+/g, '-')}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        });
+    </script>
+</body>
+</html>
